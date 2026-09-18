@@ -13,6 +13,13 @@ gunicorn's `SCRIPT_NAME` environment variable or mod_wsgi's `WSGIScriptAlias`,
 no longer affects the URLs Argus generates. Serving Argus below a path this way
 was never supported: many of its paths are written out from the root.
 
+### Serving Argus below a sub-path
+
+Argus can now be served from a sub-path of a domain, such as
+`https://example.org/argus/`, by setting `ARGUS_SITE_SUBURL`. Use this
+instead of a mount point declared by the web server. See "Running Argus below a
+sub-path" in the production documentation.
+
 ## [2.10.1] - 2026-10-21
 
 Security release!
