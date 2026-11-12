@@ -1,12 +1,14 @@
 from unittest.mock import Mock, patch
 
 from django import test
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseNotFound, HttpResponseRedirect
-from django.conf import settings
+from django.shortcuts import resolve_url
 from django.test.client import RequestFactory
+from django.views import View
 from django_htmx.http import (
     HttpResponseClientRedirect,
     HttpResponseClientRefresh,
@@ -17,15 +19,25 @@ from argus.htmx import middleware as middleware_module
 from argus.htmx.middleware import HtmxMessageMiddleware, LoginRequiredMiddleware
 
 
-class TestLoginRequiredMiddleware(test.TestCase):
+class TestLoginRequiredMiddlewareProcessView(test.TestCase):
     def setUp(self):
         request = RequestFactory().get("/foo")
-        request.login_url = "/login"
         request.user = Mock()
+        request.user.is_authenticated = False
         request.get_full_path = Mock(return_value="/bar")
+        request.htmx = None
         self.request = request
 
-    def test_process_view_login_required_false(self):
+    def test_when_cbv_has_login_required_set_to_false_then_allow(self):
+        class MyView(View):
+            login_required = False
+
+        cbv_instance = MyView.as_view()
+
+        result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, cbv_instance, None, {})
+        self.assertIsNone(result)
+
+    def test_when_function_view_has_login_required_set_to_false_then_allow(self):
         def view_func():
             return None
 
@@ -33,15 +45,17 @@ class TestLoginRequiredMiddleware(test.TestCase):
         result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, view_func, None, {})
         self.assertIsNone(result)
 
-    @test.override_settings(PUBLIC_URLS=("/foo",))
-    def test_process_view_public_urls(self):
+    def test_when_anonymous_htmx_request_it_should_redirect_the_client_to_login(self):
         def view_func():
             return None
 
+        self.request.htmx = True
         result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, view_func, None, {})
-        self.assertIsNone(result)
+        self.assertIsInstance(result, HttpResponseClientRedirect)
+        self.assertEqual(result.url, f"{resolve_url(settings.LOGIN_URL)}?next=/bar")
 
-    def test_process_view_authenticated(self):
+    # check that Django's middleware still works as we expect
+    def test_when_authenticated_it_should_return_none(self):
         def view_func():
             return None
 
@@ -50,14 +64,14 @@ class TestLoginRequiredMiddleware(test.TestCase):
         self.assertIsNone(result)
         delattr(self.request.user, "is_authenticated")
 
-    def test_process_view_redirect(self):
+    def test_when_anonymous_normal_request_it_should_redirect_the_client_to_login(self):
         def view_func():
             return None
 
         self.request.user.is_authenticated = False
         result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, view_func, None, {})
-        self.assertIsNotNone(result)
         self.assertIsInstance(result, HttpResponseRedirect)
+        self.assertEqual(result.url, f"{resolve_url(settings.LOGIN_URL)}?next=/bar")
 
     @test.override_settings(PUBLIC_URLS=["/api/"], SITE_SUBURL="argus/")
     def test_given_a_sub_path_then_public_urls_should_be_prefixed(self):
