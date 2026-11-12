@@ -6,6 +6,7 @@ from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseNotFound, HttpResponseRedirect
 from django.test.client import RequestFactory
+from django.views import View
 from django_htmx.http import (
     HttpResponseClientRedirect,
     HttpResponseClientRefresh,
@@ -15,47 +16,45 @@ from django_htmx.http import (
 from argus.htmx.middleware import HtmxMessageMiddleware, LoginRequiredMiddleware
 
 
-class TestLoginRequiredMiddleware(test.TestCase):
+class TestLoginRequiredMiddlewareProcessView(test.TestCase):
     def setUp(self):
         request = RequestFactory().get("/foo")
-        request.login_url = "/login"
         request.user = Mock()
+        request.user.is_authenticated = False
         request.get_full_path = Mock(return_value="/bar")
+        request.htmx = None
         self.request = request
 
-    def test_process_view_login_required_false(self):
-        def view_func():
-            return None
+    @test.override_settings(PUBLIC_URLS=())
+    def test_when_cbv_has_login_required_set_to_false_then_allow(self):
+        class MyView(View):
+            login_required = False
 
-        view_func.login_required = False
-        result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, view_func, None, {})
+            def my_view_func(self, request, *_, **__):
+                pass
+
+        cbv_instance = MyView.as_view()
+
+        result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, cbv_instance, None, {})
         self.assertIsNone(result)
 
     @test.override_settings(PUBLIC_URLS=("/foo",))
-    def test_process_view_public_urls(self):
+    def test_when_url_is_public_then_allow(self):
         def view_func():
             return None
 
         result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, view_func, None, {})
         self.assertIsNone(result)
 
-    def test_process_view_authenticated(self):
+    @test.override_settings(PUBLIC_URLS=())
+    def test_when_htmx_view_and_allowed_then_use_correct_refirect_response(self):
         def view_func():
             return None
 
-        self.request.user.is_authenticated = True
-        result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, view_func, None, {})
-        self.assertIsNone(result)
-        delattr(self.request.user, "is_authenticated")
-
-    def test_process_view_redirect(self):
-        def view_func():
-            return None
-
-        self.request.user.is_authenticated = False
+        self.request.htmx = True
         result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, view_func, None, {})
         self.assertIsNotNone(result)
-        self.assertIsInstance(result, HttpResponseRedirect)
+        self.assertIsInstance(result, HttpResponseClientRedirect)
 
 
 class TestHtmxMessageMiddleware(test.TestCase):
