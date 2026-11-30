@@ -117,8 +117,8 @@ OAuth2
 * :setting:`ARGUS_<backend>_SECRET` holds the password for using a specific
   OAuth2 backend.
 
-Furthermore, visiting ``/oidc/login/<backend>/`` when an Oaouth2 backend is set
-up and installed will trigger a login via that backend.
+Furthermore, POSTing to ``/oidc/login/<backend>/`` when an OAuth2 backend is
+set up and installed will trigger a login via that backend.
 
 See the :ref:`Authentication reference <authentication-reference>` and the
 :ref:`OAuth2 howto <howto-federated-logins>` for the meaning of ``<backend>``.

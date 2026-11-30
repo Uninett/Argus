@@ -58,7 +58,7 @@ Auth endpoints
       :ref:`site-specific-settings` (by default 14 days), and can be replaced
       by posting to the same endpoint.
 
--  ``/oidc/login/dataporten_feide/``: redirects to Feide login
+-  ``POST`` to ``/oidc/login/dataporten_feide/``: redirects to Feide login
 
 
 .. _api-incident-endpoints-v2:
