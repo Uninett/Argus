@@ -11,9 +11,6 @@ _app_settings = [
             "LOGOUT_URL": "/accounts/logout/",
             "LOGIN_REDIRECT_URL": "/incidents/",
             "LOGOUT_REDIRECT_URL": "/incidents/",
-            "PUBLIC_URLS": [
-                "/api/",
-            ],
         },
     },
     {
