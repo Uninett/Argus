@@ -1,6 +1,6 @@
 from django.conf import settings
-from django.http import Http404, HttpResponse, HttpResponseRedirect
-from django.shortcuts import render
+from django.http import Http404, HttpResponse
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
 from django_htmx.http import HttpResponseClientRefresh
 
@@ -74,7 +74,7 @@ def update_preferences(request: HtmxHttpRequest, namespace: str) -> HttpResponse
 
     if not request.htmx:
         # We're only expecting htmx requests, but let's make sure to behave decently in case of a regular request
-        return HttpResponseRedirect(request.META.HTTP_REFERER or settings.LOGIN_REDIRECT_URL)
+        return redirect(request.META.get("HTTP_REFERER") or settings.LOGIN_REDIRECT_URL)
 
     # special case if we're only updating a single preference that has a partial template
     # defined
