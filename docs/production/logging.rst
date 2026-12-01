@@ -175,7 +175,7 @@ It's one of:
        }
 
 
-   … this will lead to everything logged under argus being sent twice to the
+   … this will lead to everything logged under Argus being sent twice to the
    same place, in two different formats.
 
 Not enough detail
@@ -186,7 +186,7 @@ even more noise than ``DEBUG``. Some 3rd party libraries know of and use this
 level too. We don't recommend using ``TRACE`` in production.
 
 
-.. _too-much-logging_noise:
+.. _too_much_logging_noise:
 
 Too much noise
 --------------
