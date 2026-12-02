@@ -91,10 +91,7 @@ class SubsiteRequestTests(TestCase):
 
     def test_given_a_sub_path_then_the_favicon_should_redirect_inside_it(self):
         # the redirect target comes from STATIC_URL rather than the urlconf,
-        # so it is the one route that could point back out of the sub-site.
-        # Logged in because favicon.ico is not public, at the domain root
-        # either, so an anonymous request only ever sees the login redirect
-        self.client.force_login(PersonUserFactory())
+        # so it is the one route that could point back out of the sub-site
         response = self.client.get("/argus/favicon.ico")
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], "/argus/static/favicon.svg")
