@@ -1,5 +1,5 @@
 from django.http import Http404
-from django.test import RequestFactory, TestCase, tag
+from django.test import RequestFactory, SimpleTestCase, TestCase, tag
 from django.urls import reverse
 
 from rest_framework import status
@@ -27,6 +27,12 @@ class TestHealthCheckView(TestCase):
     def test_it_should_always_return_204(self):
         response = self.client.get(reverse("health-check"))
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+
+class TestFaviconRedirect(SimpleTestCase):
+    def test_it_should_redirect_anonymous_visitors_to_the_static_favicon(self):
+        response = self.client.get("/favicon.ico")
+        self.assertRedirects(response, "/static/favicon.svg", fetch_redirect_response=False)
 
 
 class TestErrorView(TestCase):
