@@ -25,7 +25,6 @@ class TestLoginRequiredMiddlewareProcessView(test.TestCase):
         request.htmx = None
         self.request = request
 
-    @test.override_settings(PUBLIC_URLS=())
     def test_when_cbv_has_login_required_set_to_false_then_allow(self):
         class MyView(View):
             login_required = False
@@ -38,16 +37,7 @@ class TestLoginRequiredMiddlewareProcessView(test.TestCase):
         result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, cbv_instance, None, {})
         self.assertIsNone(result)
 
-    @test.override_settings(PUBLIC_URLS=("/foo",))
-    def test_when_url_is_public_then_allow(self):
-        def view_func():
-            return None
-
-        result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, view_func, None, {})
-        self.assertIsNone(result)
-
-    @test.override_settings(PUBLIC_URLS=())
-    def test_when_htmx_view_and_allowed_then_use_correct_refirect_response(self):
+    def test_when_htmx_view_and_allowed_then_use_correct_redirect_response(self):
         def view_func():
             return None
 

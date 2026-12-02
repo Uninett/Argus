@@ -1,6 +1,5 @@
 import logging
 
-from django.conf import settings
 from django.contrib.auth.middleware import LoginRequiredMiddleware as DjangoLoginRequiredMiddleware
 from django.http import HttpResponse
 from django.template import loader
@@ -16,7 +15,6 @@ LOG = logging.getLogger(__name__)
 class LoginRequiredMiddleware(DjangoLoginRequiredMiddleware):
     def __init__(self, get_response):
         super().__init__(get_response)
-        self.public_urls = getattr(settings, "PUBLIC_URLS", ())
 
     def process_view(self, request, view_func, view_args, view_kwargs):
         # If CBV has the attribute login_required == False, allow
@@ -31,15 +29,9 @@ class LoginRequiredMiddleware(DjangoLoginRequiredMiddleware):
         # - finding the right url to redirect unauthenticated users to
         response = super().process_view(request, view_func, view_args, view_kwargs)
 
-        if response:
-            # If path is public, allow anyway
-            for url in self.public_urls:
-                if request.path_info.startswith(url):
-                    return None
-
-            # Add htmx support if needed
-            if getattr(request, "htmx", False):
-                response = HttpResponseClientRedirect(response.url)
+        # Add htmx support if needed
+        if response and getattr(request, "htmx", False):
+            response = HttpResponseClientRedirect(response.url)
 
         return response
 
