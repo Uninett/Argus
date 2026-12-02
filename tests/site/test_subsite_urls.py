@@ -16,7 +16,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.urls.resolvers import URLPattern, URLResolver
 
-from argus.auth.factories import PersonUserFactory
+from argus.auth.factories import AdminUserFactory, PersonUserFactory
 from argus.htmx import root_urls
 from argus.site.utils import prefix_urlpatterns
 
@@ -102,6 +102,11 @@ class SubsiteRequestTests(TestCase):
             schemas,
             {"stable": "/argus/api/schema/", "v2": "/argus/api/v2/schema/", "v3": "/argus/api/v3/schema/"},
         )
+
+    def test_given_a_sub_path_then_the_admin_should_link_back_to_the_site_inside_it(self):
+        self.client.force_login(AdminUserFactory())
+        response = self.client.get("/argus/admin/")
+        self.assertEqual(response.context["site_url"], "/argus/")
 
     def test_given_a_sub_path_then_the_root_paths_should_no_longer_resolve(self):
         for path in ("/incidents/", "/.still-alive/", "/admin/"):

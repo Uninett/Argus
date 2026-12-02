@@ -19,7 +19,7 @@ from urllib.parse import urljoin
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth.decorators import login_not_required
-from django.urls import include, path, re_path
+from django.urls import include, path, re_path, reverse_lazy
 from django.views.generic.base import RedirectView
 
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
@@ -30,6 +30,10 @@ from argus.site.utils import get_urlpatterns, prefix_urlpatterns
 from argus.site.views import about, index, MetadataView, error, health_check, API410GoneView
 
 api_v1_gone = API410GoneView.as_view(message="API v1 has been removed")
+
+# Django derives the admin's "View site" link from SCRIPT_NAME, which Argus
+# ignores. Reversed lazily, so that it follows the urlconf being served.
+admin.site.site_url = reverse_lazy("api-home")
 
 api_urls = [
     path(

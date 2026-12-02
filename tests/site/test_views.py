@@ -4,7 +4,7 @@ from django.urls import reverse
 
 from rest_framework import status
 
-from argus.auth.factories import PersonUserFactory
+from argus.auth.factories import AdminUserFactory, PersonUserFactory
 from argus.site.views import error
 
 
@@ -33,6 +33,13 @@ class TestFaviconRedirect(SimpleTestCase):
     def test_it_should_redirect_anonymous_visitors_to_the_static_favicon(self):
         response = self.client.get("/favicon.ico")
         self.assertRedirects(response, "/static/favicon.svg", fetch_redirect_response=False)
+
+
+class TestAdminSiteUrl(TestCase):
+    def test_it_should_link_the_admin_back_to_the_site_root(self):
+        self.client.force_login(AdminUserFactory())
+        response = self.client.get(reverse("admin:index"))
+        self.assertEqual(response.context["site_url"], "/")
 
 
 class TestErrorView(TestCase):
