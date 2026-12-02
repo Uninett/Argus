@@ -18,6 +18,7 @@ from urllib.parse import urljoin
 
 from django.conf import settings
 from django.contrib import admin
+from django.contrib.auth.decorators import login_not_required
 from django.urls import include, path, re_path
 from django.views.generic.base import RedirectView
 
@@ -71,14 +72,11 @@ def build_favicon_urls() -> list:
     production that raises at import until collectstatic has run, trading a
     wrong url for a dead site. Temporary rather than permanent, because the
     target moves whenever STATIC_URL or the sub-path does and a permanent
-    redirect would stay pinned in browsers long after.
+    redirect would stay pinned in browsers long after. Public, like the icon
+    it points to.
     """
-    return [
-        path(
-            "favicon.ico",
-            RedirectView.as_view(url=urljoin(settings.STATIC_URL, "favicon.svg"), permanent=False),
-        ),
-    ]
+    redirect = RedirectView.as_view(url=urljoin(settings.STATIC_URL, "favicon.svg"), permanent=False)
+    return [path("favicon.ico", login_not_required(redirect))]
 
 
 def build_urlpatterns(suburl: str) -> list:
