@@ -148,8 +148,8 @@ class MetadataView(APIView):
             },
             "jsonapi-schema": {
                 "stable": reverse(API_STABLE_SCHEMA_VIEWNAME),
-                "v2": "/api/v2/schema/",
-                "v3": "/api/v3/schema/",
+                "v2": reverse("v2:openapi:schema"),
+                "v3": reverse("v3:openapi:schema"),
             },
             "ticket_plugin": getattr(settings, "TICKET_PLUGIN", None),
             "destination_plugins": getattr(settings, "MEDIA_PLUGINS", None),
