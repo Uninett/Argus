@@ -99,6 +99,13 @@ class SubsiteRequestTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], "/argus/static/favicon.svg")
 
+    def test_given_a_sub_path_then_the_api_metadata_should_link_to_schemas_inside_it(self):
+        schemas = self.client.get("/argus/api/").json()["jsonapi-schema"]
+        self.assertEqual(
+            schemas,
+            {"stable": "/argus/api/schema/", "v2": "/argus/api/v2/schema/", "v3": "/argus/api/v3/schema/"},
+        )
+
     def test_given_a_sub_path_then_the_root_paths_should_no_longer_resolve(self):
         for path in ("/incidents/", "/.still-alive/", "/admin/"):
             with self.subTest(path=path):

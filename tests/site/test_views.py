@@ -78,3 +78,10 @@ class TestErrorView(TestCase):
             response = error(request)
             self.assertEqual(response.status_code, 500)
             self.assertIn(str(500), response.content.decode())
+
+
+class TestMetadataView(TestCase):
+    def test_it_should_link_to_the_schema_of_each_api_version(self):
+        schemas = self.client.get(reverse("metadata")).json()["jsonapi-schema"]
+        self.assertEqual(schemas["v2"], "/api/v2/schema/")
+        self.assertEqual(schemas["v3"], "/api/v3/schema/")
