@@ -17,7 +17,10 @@ class LoginRequiredMiddleware(DjangoLoginRequiredMiddleware):
         super().__init__(get_response)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        # If CBV has the attribute login_required == False, allow
+        # Support setting `login_required = False` on all endpoints of a CBV,
+        # as a class attribute. Django's own middleware and decorator only
+        # covers functions and methods that can behave as requests, and
+        # `View.as_view()` doesn't copy class attributes.
         view_class = getattr(view_func, "view_class", None)
         if view_class and not getattr(view_class, "login_required", True):
             return None
