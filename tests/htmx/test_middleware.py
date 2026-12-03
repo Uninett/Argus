@@ -45,6 +45,25 @@ class TestLoginRequiredMiddlewareProcessView(test.TestCase):
         self.assertIsInstance(result, HttpResponseClientRedirect)
         self.assertEqual(result.url, f"{resolve_url(settings.LOGIN_URL)}?next=/bar")
 
+    # check that Django's middleware still works as we expect
+    def test_when_authenticated_it_should_return_none(self):
+        def view_func():
+            return None
+
+        self.request.user.is_authenticated = True
+        result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, view_func, None, {})
+        self.assertIsNone(result)
+        delattr(self.request.user, "is_authenticated")
+
+    def test_when_anonymous_normal_request_it_should_redirect_the_client_to_login(self):
+        def view_func():
+            return None
+
+        self.request.user.is_authenticated = False
+        result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, view_func, None, {})
+        self.assertIsInstance(result, HttpResponseRedirect)
+        self.assertEqual(result.url, f"{resolve_url(settings.LOGIN_URL)}?next=/bar")
+
 
 class TestHtmxMessageMiddleware(test.TestCase):
     def setUp(self):
