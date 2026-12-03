@@ -13,9 +13,6 @@ LOG = logging.getLogger(__name__)
 
 
 class LoginRequiredMiddleware(DjangoLoginRequiredMiddleware):
-    def __init__(self, get_response):
-        super().__init__(get_response)
-
     def process_view(self, request, view_func, view_args, view_kwargs):
         # Support setting `login_required = False` on all endpoints of a CBV,
         # as a class attribute. Django's own middleware and decorator only
