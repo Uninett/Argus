@@ -29,9 +29,6 @@ class TestLoginRequiredMiddlewareProcessView(test.TestCase):
         class MyView(View):
             login_required = False
 
-            def my_view_func(self, request, *_, **__):
-                pass
-
         cbv_instance = MyView.as_view()
 
         result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, cbv_instance, None, {})
