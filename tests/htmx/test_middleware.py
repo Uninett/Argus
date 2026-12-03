@@ -1,10 +1,12 @@
 from unittest.mock import Mock, patch
 
 from django import test
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseNotFound, HttpResponseRedirect
+from django.shortcuts import resolve_url
 from django.test.client import RequestFactory
 from django.views import View
 from django_htmx.http import (
@@ -34,14 +36,14 @@ class TestLoginRequiredMiddlewareProcessView(test.TestCase):
         result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, cbv_instance, None, {})
         self.assertIsNone(result)
 
-    def test_when_htmx_view_and_allowed_then_use_correct_redirect_response(self):
+    def test_when_anonymous_htmx_request_it_should_redirect_the_client_to_login(self):
         def view_func():
             return None
 
         self.request.htmx = True
         result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, view_func, None, {})
-        self.assertIsNotNone(result)
         self.assertIsInstance(result, HttpResponseClientRedirect)
+        self.assertEqual(result.url, f"{resolve_url(settings.LOGIN_URL)}?next=/bar")
 
 
 class TestHtmxMessageMiddleware(test.TestCase):
