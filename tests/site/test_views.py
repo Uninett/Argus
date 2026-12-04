@@ -1,10 +1,10 @@
 from django.http import Http404
-from django.test import RequestFactory, TestCase, tag
+from django.test import RequestFactory, SimpleTestCase, TestCase, tag
 from django.urls import reverse
 
 from rest_framework import status
 
-from argus.auth.factories import PersonUserFactory
+from argus.auth.factories import AdminUserFactory, PersonUserFactory
 from argus.site.views import error
 
 
@@ -25,8 +25,21 @@ class TestAboutView(TestCase):
 
 class TestHealthCheckView(TestCase):
     def test_it_should_always_return_204(self):
-        response = self.client.get("/.still-alive/")
+        response = self.client.get(reverse("health-check"))
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+
+class TestFaviconRedirect(SimpleTestCase):
+    def test_it_should_redirect_anonymous_visitors_to_the_static_favicon(self):
+        response = self.client.get("/favicon.ico")
+        self.assertRedirects(response, "/static/favicon.svg", fetch_redirect_response=False)
+
+
+class TestAdminSiteUrl(TestCase):
+    def test_it_should_link_the_admin_back_to_the_site_root(self):
+        self.client.force_login(AdminUserFactory())
+        response = self.client.get(reverse("admin:index"))
+        self.assertEqual(response.context["site_url"], "/")
 
 
 class TestErrorView(TestCase):
@@ -78,3 +91,10 @@ class TestErrorView(TestCase):
             response = error(request)
             self.assertEqual(response.status_code, 500)
             self.assertIn(str(500), response.content.decode())
+
+
+class TestMetadataView(TestCase):
+    def test_it_should_link_to_the_schema_of_each_api_version(self):
+        schemas = self.client.get(reverse("metadata")).json()["jsonapi-schema"]
+        self.assertEqual(schemas["v2"], "/api/v2/schema/")
+        self.assertEqual(schemas["v3"], "/api/v3/schema/")
