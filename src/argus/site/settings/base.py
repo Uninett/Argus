@@ -168,6 +168,14 @@ USE_TZ = True
 
 TIME_ZONE = get_str_env("TIME_ZONE", "Europe/Oslo")
 
+# Argus builds its URLs from its own settings, so it ignores any SCRIPT_NAME the
+# web server declares. Django would apply one only to the URLs it reverses, and
+# leave every path written out in full at the root. Empty rather than "/",
+# because Django's ASGI handler strips this from every path, and "/" would take
+# the leading slash with it.
+# https://docs.djangoproject.com/en/5.2/ref/settings/#force-script-name
+FORCE_SCRIPT_NAME = ""
+
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/

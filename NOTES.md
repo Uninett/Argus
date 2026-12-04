@@ -3,6 +3,16 @@
 This file documents changes to Argus that are relevant for operations,
 customizers and end-users.
 
+## Unreleased
+
+### The web server's SCRIPT_NAME is ignored
+
+Argus now sets Django's `FORCE_SCRIPT_NAME` to an empty string. A mount point
+declared by the web server through `SCRIPT_NAME`, such as uWSGI's `mount`,
+gunicorn's `SCRIPT_NAME` environment variable or mod_wsgi's `WSGIScriptAlias`,
+no longer affects the URLs Argus generates. Serving Argus below a path this way
+was never supported: many of its paths are written out from the root.
+
 ## [2.10.1] - 2026-10-21
 
 Security release!
