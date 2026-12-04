@@ -36,6 +36,14 @@ class TestLoginRequiredMiddlewareProcessView(test.TestCase):
         result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, cbv_instance, None, {})
         self.assertIsNone(result)
 
+    def test_when_function_view_has_login_required_set_to_false_then_allow(self):
+        def view_func():
+            return None
+
+        view_func.login_required = False
+        result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, view_func, None, {})
+        self.assertIsNone(result)
+
     def test_when_anonymous_htmx_request_it_should_redirect_the_client_to_login(self):
         def view_func():
             return None
