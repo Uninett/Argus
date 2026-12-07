@@ -3,6 +3,12 @@ name: Trigger workflow in argus-docker on release
 on:
   release:
     types: ["released"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag to update the argus-docker dockerfile with, e.g. v2.9.1."
+        required: false
+        type: string
 
 jobs:
   trigger:
@@ -12,26 +18,24 @@ jobs:
         id: generate-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.APP_ID }}
+          client-id: ${{ vars.APP_CLIENT_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: "argus-docker"
-          permission-actions: write
+          permission-contents: write
       - name: Trigger Workflow in argus-docker
         env:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          REPOSITORY: ${{ github.event.repository.name }}
+          VERSION: ${{ github.event.release.tag_name || inputs.version }}
         run: |
-          repo_owner="Uninett"
-          repo_name="argus-docker"
-          event_type="trigger-release"
-          repository="${{ github.event.repository.name }}"
-          version="${{ github.event.release.tag_name }}"
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a version tag like v2.10.2, got '$VERSION'"
+            exit 1
+          fi
 
-          curl -L \
-            -X POST \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer ${{ env.GH_TOKEN }}" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            https://api.github.com/repos/$repo_owner/$repo_name/dispatches \
-            -d "{\"event_type\": \"$event_type\", \
-            \"client_payload\": {\"repository\": \"$repository\", \"version\": \"$version\"}}"
+          gh api -X POST repos/Uninett/argus-docker/dispatches \
+            -H "X-GitHub-Api-Version: 2026-03-10" \
+            -f event_type=trigger-release \
+            -f "client_payload[repository]=$REPOSITORY" \
+            -f "client_payload[version]=$VERSION"
