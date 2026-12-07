@@ -3,6 +3,12 @@ name: Trigger workflow in argus-docker on release
 on:
   release:
     types: ["released"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag to update the argus-docker dockerfile with, e.g. v2.9.1."
+        required: false
+        type: string
 
 jobs:
   trigger:
@@ -20,12 +26,18 @@ jobs:
       - name: Trigger Workflow in argus-docker
         env:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           repo_owner="Uninett"
           repo_name="argus-docker"
           event_type="trigger-release"
           repository="${{ github.event.repository.name }}"
-          version="${{ github.event.release.tag_name }}"
+
+          if [ "${{ github.event_name }}" = "release" ]; then
+            version="$RELEASE_TAG"
+          elif [ -n "$INPUT_VERSION" ]; then
+            version="$INPUT_VERSION"
 
           curl -L \
             -X POST \
