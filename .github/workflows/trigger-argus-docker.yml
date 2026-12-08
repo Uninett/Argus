@@ -38,6 +38,7 @@ jobs:
             version="$RELEASE_TAG"
           elif [ -n "$INPUT_VERSION" ]; then
             version="$INPUT_VERSION"
+          fi
 
           curl -L \
             -X POST \
