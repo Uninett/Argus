@@ -8,6 +8,75 @@ This project uses [*towncrier*](https://towncrier.readthedocs.io/) and the chang
 
 <!-- towncrier release notes start -->
 
+## [2.11.0] - 2026-12-09
+
+The big feature this time is being able to host Argus under a sub-path, so:
+`URL/subpath/`, not just `URL`.
+
+Many of the other changes adds up to improved security over all.
+
+See NOTES for more details.
+
+### Security
+
+- A user's email address (if any) was leaked from the endpoint
+  `/api/v2/auth/users/{id}/` which is accessible to any authenticated
+  user. This made it possible for any authenticated user to systematically
+  harvest email addresses of other users. This has now been limited to
+  admins for API version 2, and the endpoint is scheduled to be removed in
+  API version 3. Nostra culpa.
+  ([#2109](https://github.com/Uninett/Argus/issues/2109))
+
+### Removed
+
+- Dropped support for testing and running on Python 3.10
+  ([#2113](https://github.com/Uninett/Argus/issues/2113))
+- We've turned off the HTML version of the API, all API endpoints will now only
+  render JSON, not HTML. This also turns off the support for using a session
+  cookie to use the API, it's tokens all the way from now on. The explorative UI
+  generated from the OpenAPI schemas at `/api/<VERSION>/schema/swagger-ui/` is
+  available as always. ([#2118](https://github.com/Uninett/Argus/issues/2118))
+
+### Added
+
+- Argus can now be served from a sub-path of a domain, for instance
+  `https://example.org/argus/`, by setting the `ARGUS_SITE_SUBURL` environment
+  variable. The reverse proxy in front must pass the sub-path through
+  unchanged, since Argus generates URLs that contain it.
+  ([#2048](https://github.com/Uninett/Argus/issues/2048))
+- Added new API endpoint: `/incidents/sources/me/`, so that a source can easily
+  find what info about itself is stored on the server.
+  ([#2112](https://github.com/Uninett/Argus/issues/2112))
+
+### Changed
+
+- Upgrade Django REST framework from 3.16.1 to 3.18.3
+  ([#2098](https://github.com/Uninett/Argus/issues/2098))
+- Expanded documentation on how to log in production, including some
+  examples for when running Argus behind gunicorn, and a troubleshooting
+  guide. ([#2102](https://github.com/Uninett/Argus/issues/2102))
+- Upgraded python social auth, which needed a (non-visible) change to the login
+  page, replacing a link that looks like a button with a properly POSTed
+  button. See NOTES. ([#2117](https://github.com/Uninett/Argus/issues/2117))
+- Altered the incident handling to use transactions on a low level. This used to
+  be impossible due to how we used to dispatch notifications.
+  ([#2119](https://github.com/Uninett/Argus/issues/2119))
+- Argus now ignores a `SCRIPT_NAME` declared by the web server.
+  ([#2123](https://github.com/Uninett/Argus/issues/2123))
+- The LoginRequiredMiddleware now extends Django's own. The undocumented
+  setting `PUBLIC_URLS` is no longer supported. See NOTES.
+  ([#2125](https://github.com/Uninett/Argus/issues/2125))
+- Made it possible to see and filter on which `Filter`s are public (usable by
+  all) in admin.
+
+### Fixed
+
+- Fixed an error response when user preferences were updated by a non-htmx
+  request. ([#2073](https://github.com/Uninett/Argus/issues/2073))
+- Restricted non-admin users from accessing info about other users via the API.
+  ([#2109](https://github.com/Uninett/Argus/issues/2109))
+
+
 ## [2.10.2] - 2026-10-22
 
 Mini-release. The most important bit is fixing a dependency problem

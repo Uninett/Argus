@@ -3,22 +3,75 @@
 This file documents changes to Argus that are relevant for operations,
 customizers and end-users.
 
-## Unreleased
+## [2.11.0] - 2026-12-09
 
-### The web server's SCRIPT_NAME is ignored
+While the big new feature is support for hosting Argus under a sub-path, the
+most important "feature" is: we can finally protect incident endpoints with
+better database transaction handling. Phew!
+
+If your Argus is customised, note the settings changes.
+
+Remember to migrate!
+
+### The web server's `SCRIPT_NAME` is ignored
 
 Argus now sets Django's `FORCE_SCRIPT_NAME` to an empty string. A mount point
-declared by the web server through `SCRIPT_NAME`, such as uWSGI's `mount`,
-gunicorn's `SCRIPT_NAME` environment variable or mod_wsgi's `WSGIScriptAlias`,
+declared by the web server through `SCRIPT_NAME`, such as `uWSGI`'s `mount`,
+gunicorn's `SCRIPT_NAME` environment variable or `mod_wsgi`'s `WSGIScriptAlias`,
 no longer affects the URLs Argus generates. Serving Argus below a path this way
 was never supported: many of its paths are written out from the root.
 
 ### Serving Argus below a sub-path
 
 Argus can now be served from a sub-path of a domain, such as
-`https://example.org/argus/`, by setting `ARGUS_SITE_SUBURL`. Use this
-instead of a mount point declared by the web server. See "Running Argus below a
-sub-path" in the production documentation.
+`https://example.org/argus/`, by setting `ARGUS_SITE_SUBURL`. Use this instead
+of a mount point declared by the web server. Note especially that this *ignores*
+the HTTP header `SCRIPT_NAME` completely. Don't try to bolt on support for
+`SCRIPT_NAME`.
+
+See the relevant doumentation, online: [Running Argus below
+a sub-path](https://argus-server.readthedocs.io/en/latest/production/sub-path.html);
+offline: [Running Argus below a sub-path](<docs/production/sub-path.rst)
+
+### Setings changes
+
+#### `SOCIAL_AUTH_PIPELINE`
+
+We're running on a newer version pf `python-social-auth`. The new version needs
+a database migration, and the default pipeline has changed. As the default is
+what we use ourselves we have commented it out in the default settings. If you
+do not use the default pipeline, see [Python Social Auth: Understanding the
+Default
+Pipeline](https://python-social-auth.readthedocs.io/en/latest/pipeline.html#understanding-the-default-pipeline)
+for the default. Note especially the new
+`social_core.pipeline.social_auth.social_names` early in the list.
+
+#### `PUBLIC_URLS`
+
+The undocumented setting `PUBLIC_URLS` has been removed as none of the default
+bits of Argus needed it anymore. If you have altered Argus sufficiently that
+`PUBLIC_URLS` was useful to you, instead do one of the below.
+
+- Use the [Django `login_required`
+decorator](https://docs.djangoproject.com/en/6.1/topics/auth/default/#the-login-not-required-decorator), see also the default
+[LoginRequiredMiddleware](https://docs.djangoproject.com/en/6.1/ref/middleware/#django.contrib.auth.middleware.LoginRequiredMiddleware):
+
+```python
+from django.contrib.auth.decorators import login_not_required
+
+@login_not_required
+def my_fine_view(request, ..):
+    ..
+```
+
+- Set `login_required = False` on the view class:
+
+```python
+# Class based view, everything public
+class MyFineView(..):
+    login_required = False
+    ..
+```
 
 ## [2.10.1] - 2026-10-21
 
