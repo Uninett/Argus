@@ -79,8 +79,6 @@ class PrefixRelativeUrlTests(unittest.TestCase):
         self.assertEqual(prefix_relative_url("/api/", ""), "/api/")
 
     def test_given_a_root_relative_url_it_should_prefix_it_and_stay_root_relative(self):
-        # these urls are compared against request.path and handed to browsers
-        # as redirect targets, so losing the leading slash silently breaks both
         self.assertEqual(prefix_relative_url("/api/", "argus/"), "/argus/api/")
 
     def test_given_the_root_url_it_should_become_the_suburl_root(self):
@@ -93,8 +91,9 @@ class PrefixRelativeUrlTests(unittest.TestCase):
         self.assertEqual(prefix_relative_url("/argusly/", "argus/"), "/argus/argusly/")
 
     def test_given_the_bare_prefix_it_should_gain_the_trailing_slash(self):
-        # anything else would leak the one output that cannot be compared
-        # against request.path safely: "/argus" also prefix-matches "/argusly/"
+        # "/argus" already names the sub-site, so it must not become
+        # "/argus/argus". Only "/argus/" resolves, and the bare form would cost
+        # the browser a detour through APPEND_SLASH.
         self.assertEqual(prefix_relative_url("/argus", "argus/"), "/argus/")
 
     def test_given_an_absolute_url_it_should_be_left_alone(self):
