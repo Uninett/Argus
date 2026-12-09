@@ -1,31 +1,42 @@
 from unittest.mock import Mock, patch
 
 from django import test
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseNotFound, HttpResponseRedirect
-from django.conf import settings
+from django.shortcuts import resolve_url
 from django.test.client import RequestFactory
+from django.views import View
 from django_htmx.http import (
     HttpResponseClientRedirect,
     HttpResponseClientRefresh,
     HttpResponseLocation,
 )
 
-from argus.htmx import middleware as middleware_module
 from argus.htmx.middleware import HtmxMessageMiddleware, LoginRequiredMiddleware
 
 
-class TestLoginRequiredMiddleware(test.TestCase):
+class TestLoginRequiredMiddlewareProcessView(test.TestCase):
     def setUp(self):
         request = RequestFactory().get("/foo")
-        request.login_url = "/login"
         request.user = Mock()
+        request.user.is_authenticated = False
         request.get_full_path = Mock(return_value="/bar")
+        request.htmx = None
         self.request = request
 
-    def test_process_view_login_required_false(self):
+    def test_when_cbv_has_login_required_set_to_false_then_allow(self):
+        class MyView(View):
+            login_required = False
+
+        cbv_instance = MyView.as_view()
+
+        result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, cbv_instance, None, {})
+        self.assertIsNone(result)
+
+    def test_when_function_view_has_login_required_set_to_false_then_allow(self):
         def view_func():
             return None
 
@@ -33,15 +44,17 @@ class TestLoginRequiredMiddleware(test.TestCase):
         result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, view_func, None, {})
         self.assertIsNone(result)
 
-    @test.override_settings(PUBLIC_URLS=("/foo",))
-    def test_process_view_public_urls(self):
+    def test_when_anonymous_htmx_request_it_should_redirect_the_client_to_login(self):
         def view_func():
             return None
 
+        self.request.htmx = True
         result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, view_func, None, {})
-        self.assertIsNone(result)
+        self.assertIsInstance(result, HttpResponseClientRedirect)
+        self.assertEqual(result.url, f"{resolve_url(settings.LOGIN_URL)}?next=/bar")
 
-    def test_process_view_authenticated(self):
+    # check that Django's middleware still works as we expect
+    def test_when_authenticated_it_should_return_none(self):
         def view_func():
             return None
 
@@ -50,74 +63,14 @@ class TestLoginRequiredMiddleware(test.TestCase):
         self.assertIsNone(result)
         delattr(self.request.user, "is_authenticated")
 
-    def test_process_view_redirect(self):
+    def test_when_anonymous_normal_request_it_should_redirect_the_client_to_login(self):
         def view_func():
             return None
 
         self.request.user.is_authenticated = False
         result = LoginRequiredMiddleware(lambda x: x).process_view(self.request, view_func, None, {})
-        self.assertIsNotNone(result)
         self.assertIsInstance(result, HttpResponseRedirect)
-
-    @test.override_settings(PUBLIC_URLS=["/api/"], SITE_SUBURL="argus/")
-    def test_given_a_sub_path_then_public_urls_should_be_prefixed(self):
-        middleware = LoginRequiredMiddleware(lambda x: x)
-        self.assertEqual(middleware.public_urls, ("/argus/api/",))
-
-    @test.override_settings(PUBLIC_URLS=["htmx:login"], SITE_SUBURL="argus/")
-    def test_given_a_public_url_name_then_it_should_be_resolved_and_prefixed(self):
-        middleware = LoginRequiredMiddleware(lambda x: x)
-        self.assertEqual(middleware.public_urls, ("/argus/accounts/login/",))
-
-    @test.override_settings(PUBLIC_URLS=["/api/"], SITE_SUBURL="")
-    def test_given_no_sub_path_then_public_urls_should_be_left_alone(self):
-        middleware = LoginRequiredMiddleware(lambda x: x)
-        self.assertEqual(middleware.public_urls, ("/api/",))
-
-    def test_given_no_public_urls_setting_then_there_should_be_none(self):
-        middleware = LoginRequiredMiddleware(lambda x: x)
-        with test.override_settings():
-            del settings.PUBLIC_URLS  # override_settings cannot unset, only override
-            self.assertEqual(middleware.public_urls, ())
-
-    @test.override_settings(PUBLIC_URLS=["htmx:no-such-view", "/api/"])
-    def test_given_an_unresolvable_entry_then_it_should_be_skipped(self):
-        # this middleware is installed even where the htmx urls are not, and
-        # raising here would take down every url rather than just this one
-        self.forget_unresolvable_warnings()
-        middleware = LoginRequiredMiddleware(lambda x: x)
-        with self.assertLogs("argus.htmx.middleware", level="WARNING"):
-            self.assertEqual(middleware.public_urls, ("/api/",))
-
-    @test.override_settings(PUBLIC_URLS=["htmx:no-such-view"])
-    def test_given_an_unresolvable_entry_then_it_should_be_complained_about_once(self):
-        # the list is rebuilt per request, so warning every time would fill an
-        # access log for as long as the misconfiguration lasts
-        self.forget_unresolvable_warnings()
-        middleware = LoginRequiredMiddleware(lambda x: x)
-        with self.assertLogs("argus.htmx.middleware", level="WARNING") as logged:
-            middleware.public_urls
-            middleware.public_urls
-        self.assertEqual(len(logged.records), 1)
-
-    def test_when_settings_change_after_construction_then_public_urls_should_follow(self):
-        # the middleware chain is built once, before the first request, so
-        # anything resolved and kept at that point is frozen out of reach
-        middleware = LoginRequiredMiddleware(lambda x: x)
-        with test.override_settings(PUBLIC_URLS=["/api/"], SITE_SUBURL="argus/"):
-            self.assertEqual(middleware.public_urls, ("/argus/api/",))
-
-    def test_when_settings_change_after_first_access_then_public_urls_should_follow(self):
-        # nothing is cached, so even a value already read keeps up
-        middleware = LoginRequiredMiddleware(lambda x: x)
-        self.assertNotIn("/argus/api/", middleware.public_urls)
-        with test.override_settings(PUBLIC_URLS=["/api/"], SITE_SUBURL="argus/"):
-            self.assertEqual(middleware.public_urls, ("/argus/api/",))
-
-    def forget_unresolvable_warnings(self):
-        """Reset the warn-once cache, which otherwise outlives a single test"""
-        middleware_module._UNRESOLVABLE_PUBLIC_URLS.clear()
-        self.addCleanup(middleware_module._UNRESOLVABLE_PUBLIC_URLS.clear)
+        self.assertEqual(result.url, f"{resolve_url(settings.LOGIN_URL)}?next=/bar")
 
 
 class TestHtmxMessageMiddleware(test.TestCase):

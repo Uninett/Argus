@@ -31,7 +31,7 @@ dependencies = [
     "django-tasks",
     "django-tasks-db",
     "django-phonenumber-field[phonenumberslite]",
-    "djangorestframework>=3.14",
+    "djangorestframework>=3.16",
     "drf-rw-serializers>=1.1",
     "drf-spectacular>=0.17",
     "factory_boy",

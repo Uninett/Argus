@@ -1,118 +1,38 @@
 import logging
 
-from django.conf import settings
-from django.contrib.auth.views import redirect_to_login
+from django.contrib.auth.middleware import LoginRequiredMiddleware as DjangoLoginRequiredMiddleware
 from django.http import HttpResponse
-from django.shortcuts import resolve_url
 from django.template import loader
-from django.urls import NoReverseMatch
 from django.utils.deprecation import MiddlewareMixin
 from django_htmx.http import HttpResponseClientRedirect
 from django.contrib import messages
 
-from argus.site.settings import prefix_relative_url
 from .request import HtmxHttpRequest
 
 LOG = logging.getLogger(__name__)
 
 
-class LoginRequiredMiddleware:
-    def __init__(self, get_response):
-        self.get_response = get_response
-
-    def __call__(self, request):
-        response = self.get_response(request)
-        return response
-
-    def process_view(self, request, view_func, _view_args, _view_kwargs):
-        assert hasattr(request, "user"), (
-            "The LoginRequiredMiddleware requires authentication middleware "
-            "to be installed. Edit your MIDDLEWARE%s setting to insert "
-            "'django.contrib.auth.middleware.AuthenticationMiddleware' "
-            "before this middleware." % ("_CLASSES" if settings.MIDDLEWARE is None else "")
-        )
-
-        # If path is public, allow
-        for url in self.public_urls:
-            if request.path.startswith(url):
-                return None
-
-        # If CBV has the attribute login_required == False, allow
+class LoginRequiredMiddleware(DjangoLoginRequiredMiddleware):
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        # Django only checks `login_required` on the view function. For a CBV,
+        # View.as_view() copies that from dispatch(), not from the class.
+        # The below honours `login_required = False` set as a class attribute.
         view_class = getattr(view_func, "view_class", None)
         if view_class and not getattr(view_class, "login_required", True):
             return None
 
-        # If view_func.login_required == False, allow
-        if not getattr(view_func, "login_required", True):
-            return None
+        # Django handles:
+        #
+        # - login_required on the view function
+        # - authenticated user
+        # - finding the right url to redirect unauthenticated users to
+        response = super().process_view(request, view_func, view_args, view_kwargs)
 
-        # Allow authenticated users
-        if request.user.is_authenticated:
-            return None
-
-        # Redirect unauthenticated users to login page
-        response = redirect_to_login(request.get_full_path(), redirect_field_name="next")
-        if getattr(request, "htmx", False):
+        # Add htmx support if needed
+        if response and getattr(request, "htmx", False):
             response = HttpResponseClientRedirect(response.url)
 
         return response
-
-    @property
-    def public_urls(self) -> tuple[str, ...]:
-        """Paths that may be visited without logging in, as seen from outside
-
-        Rebuilt on every access, deliberately. Do not move this back into
-        __init__, and do not turn it into a cached_property: django builds the
-        middleware chain once per process, before the first request, so
-        anything computed or cached there stays frozen for the life of the
-        process.
-
-        Frozen is wrong here for two reasons. This value is derived from
-        PUBLIC_URLS, SITE_SUBURL and the urlconf, and a test that overrides any
-        of them against a frozen copy sees the stale value, passes, and asserts
-        nothing; the tests that exercise Argus under a url sub-path are exactly
-        that shape. Resolving during chain construction also requires a urlconf
-        that is already loaded, which is not guaranteed that early.
-
-        Rebuilding costs microseconds per entry, against a request measured in
-        milliseconds. Argus itself ships none. That is the whole price, and it
-        buys correctness under every ordering.
-
-        An entry that cannot be resolved is skipped rather than raised.
-        Resolution happens per request, so raising would take down every url
-        on every request, including the ones this list exists to open up. That
-        makes the logged warning the only signal a misconfigured entry gives,
-        which a startup check would improve on.
-        """
-        urls = getattr(settings, "PUBLIC_URLS", ())
-        suburl = getattr(settings, "SITE_SUBURL", "")
-
-        public_urls = []
-        for url in urls:
-            try:
-                resolved = resolve_url(url)
-            except NoReverseMatch:
-                _warn_once_about_unresolvable(url)
-                continue
-            public_urls.append(prefix_relative_url(resolved, suburl))
-        return tuple(public_urls)
-
-
-def _warn_once_about_unresolvable(url: str) -> None:
-    """Complain about a PUBLIC_URLS entry, but only the first time
-
-    Public urls are resolved per request, so an entry that stays unresolvable
-    would otherwise log once per request for the life of the process, which is
-    how an access log fills a disk. The set is bounded by the number of
-    distinct bad entries, which is a handful at worst.
-    """
-    if url in _UNRESOLVABLE_PUBLIC_URLS:
-        return
-    _UNRESOLVABLE_PUBLIC_URLS.add(url)
-    LOG.warning("Ignoring PUBLIC_URLS entry that this site cannot resolve: %r", url)
-
-
-_UNRESOLVABLE_PUBLIC_URLS = set()
 
 
 class HtmxMessageMiddleware(MiddlewareMixin):

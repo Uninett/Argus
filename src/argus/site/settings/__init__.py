@@ -119,9 +119,9 @@ def normalize_suburl(suburl: str) -> str:
 def prefix_relative_url(urlpath: str, suburl: str = "") -> str:
     """Move a root-relative url path into the sub-site at ``suburl``
 
-    "/api/" becomes "/argus/api/". Absolute-ness is part of the meaning of
-    these paths: they are compared against ``request.path`` and handed to
-    browsers as redirect targets, so the leading slash is preserved.
+    "/api/" becomes "/argus/api/". The leading slash is part of the meaning
+    of these paths. Browsers get them as links and redirect targets, and
+    resolve a path without one against the current page.
 
     Anything that does not address this site is left alone, which covers both
     the full "https://cdn.example.org/" and the protocol-relative
